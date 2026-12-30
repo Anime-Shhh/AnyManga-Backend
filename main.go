@@ -90,6 +90,7 @@ func main() {
 func registerRoutes(routes gin.IRouter) {
 	routes.GET("/health", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 	routes.GET("/image", scrapers.GetProviderImage)
+	routes.HEAD("/image", scrapers.AuthorizeProviderImage)
 	routes.GET("/info", scrapers.GetMangaInfo)
 	routes.POST("/chapters", scrapers.GetAllChapters)
 	routes.GET("/discovery", scrapers.GetDiscovery)

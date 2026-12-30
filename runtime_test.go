@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/gin-gonic/gin"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -54,5 +55,31 @@ func TestRateBucketBoundAndRefill(t *testing.T) {
 	}
 	if ok, _ := l.allow("x", 1, now.Add(time.Minute)); !ok {
 		t.Fatal("token failed to refill")
+	}
+}
+
+func TestImageHeadAuthorizationSharesImageLimits(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key := strings.Repeat("k", 64)
+	router := gin.New()
+	router.Use(requestMiddleware(appConfig{key: key, MetadataPerMinute: 120, ImagePerMinute: 1, PDFPerMinute: 2}))
+	registerRoutes(router)
+	request := func(method, address, auth string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "/image?url="+url.QueryEscape(address), nil)
+		r.RemoteAddr = "192.0.2.1:1234"
+		r.Header.Set("Authorization", auth)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		return w
+	}
+	image := "https://cdn.readdetectiveconan.com/file/mangap/fixture/1.png"
+	if w := request("HEAD", image, ""); w.Code != 401 {
+		t.Fatal("HEAD bypassed authentication")
+	}
+	if w := request("HEAD", image, "Bearer "+key); w.Code != 204 || w.Body.Len() != 0 || w.Header().Get("X-AnyManga-Image-Authorization") != "allowed" {
+		t.Fatal("HEAD authorization failed or returned image bytes")
+	}
+	if w := request("GET", image, "Bearer "+key); w.Code != 429 || w.Header().Get("Retry-After") == "" {
+		t.Fatal("HEAD and GET do not share image quota")
 	}
 }

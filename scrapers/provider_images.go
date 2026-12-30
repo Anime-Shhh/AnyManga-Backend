@@ -122,6 +122,20 @@ func imageDelivery(address string) (string, string) {
 	return imageProxy(address), ""
 }
 
+// Authorize Vercel's image transfer without downloading image bytes on the PC.
+// requestMiddleware applies the same API key and per-client image token bucket.
+func AuthorizeProviderImage(c *gin.Context) {
+	address := c.Query("url")
+	u, err := url.Parse(address)
+	if len(address) > 2048 || err != nil || !allowedImageURL(u) {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Header("X-AnyManga-Image-Authorization", "allowed")
+	c.Status(http.StatusNoContent)
+}
+
 func GetProviderImage(c *gin.Context) {
 	address := c.Query("url")
 	u, err := url.Parse(address)
